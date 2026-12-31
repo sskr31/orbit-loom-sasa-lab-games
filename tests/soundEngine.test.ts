@@ -121,7 +121,7 @@ describe('SoundEngine iOS Safari unlock behavior', () => {
 
   beforeEach(() => {
     lastCtx = null;
-    audioSession = { type: 'ambient' };
+    audioSession = { type: 'auto' };
 
     vi.stubGlobal(
       'AudioContext',
@@ -140,12 +140,12 @@ describe('SoundEngine iOS Safari unlock behavior', () => {
     vi.unstubAllGlobals();
   });
 
-  it('sets iOS audioSession.type to playback and unlocks from suspended', async () => {
+  it('sets iOS audioSession.type to ambient (respects mute switch) and unlocks from suspended', async () => {
     const engine = new SoundEngine(false);
     engine.unlock();
     await Promise.resolve();
 
-    expect(audioSession.type).toBe('playback');
+    expect(audioSession.type).toBe('ambient');
     expect(lastCtx?.resumeCalls).toBe(1);
     expect(engine.getDebugState().unlocked).toBe(true);
     expect(engine.getDebugState().state).toBe('running');

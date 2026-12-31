@@ -3,10 +3,6 @@ import type { SimEvent } from '../types';
 import { AmbientSynth } from './ambientSynth';
 import { SfxPlayer } from './sfx';
 
-/** Minimal valid silent WAV (PCM mono) used once on iOS Safari to wake the media audio route */
-const SILENT_WAV_DATA_URI =
-  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-
 type AudioSessionNavigator = Navigator & {
   audioSession?: { type: string };
 };
@@ -22,7 +18,8 @@ interface PendingEvents {
 
 /**
  * Web Audio API master graph with robust iOS Safari unlocking:
- * - Audio Session API (`playback`) + silent `<audio>` fallback for iPhone mute-switch compatibility
+ * - Audio Session API (`ambient`) so iPhone mute switch silences the speaker while
+ *   still allowing headphones/Bluetooth audio and never leaking `playback` into other tabs
  * - Global capture listeners on touchend / click / pointerup / touchstart / pointerdown / keydown
  * - Handles both `suspended` and iOS-specific `interrupted` AudioContext states
  * - Retries unlocking until `ctx.state === 'running'` is confirmed
@@ -39,7 +36,6 @@ export class SoundEngine {
 
   private unlocked = false;
   private muted = false;
-  private htmlAudioPrimed = false;
   private pending: PendingEvents | null = null;
 
   private readonly onGestureUnlock = (): void => {
@@ -88,7 +84,8 @@ export class SoundEngine {
   }
 
   public unlock(): void {
-    // 1. iOS 17+ Audio Session API: route Web Audio through media playback (works even with mute switch ON)
+    // 1. iOS 17+ Audio Session API: 'ambient' respects the hardware silent switch on speaker
+    //    while keeping headphones/Bluetooth audible and avoiding side effects on other browser tabs
     this.configureAudioSession();
 
     // 2. Lazily create AudioContext inside user gesture
@@ -111,17 +108,12 @@ export class SoundEngine {
 
     const state = this.ctx.state as string;
 
-    // 3. Prime HTMLAudioElement fallback once on iOS Safari (15-16 compatibility)
-    if (!this.htmlAudioPrimed && !this.muted) {
-      this.primeHtmlAudio();
-    }
-
-    // 4. Resume from either 'suspended' or iOS-specific 'interrupted' state
+    // 3. Resume from either 'suspended' or iOS-specific 'interrupted' state
     if (state !== 'running' && state !== 'closed' && !this.muted) {
       this.tryResume();
     }
 
-    // 5. Play a 1-sample silent buffer while inside the gesture to nudge WebKit audio hardware
+    // 4. Play a 1-sample silent Web Audio buffer while inside the gesture to unlock WebKit audio
     if (!this.unlocked && this.ctx && state !== 'closed') {
       try {
         const silent = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
@@ -261,35 +253,11 @@ export class SoundEngine {
     if (typeof navigator === 'undefined') return;
     try {
       const nav = navigator as AudioSessionNavigator;
-      if (nav.audioSession && nav.audioSession.type !== 'playback') {
-        nav.audioSession.type = 'playback';
+      if (nav.audioSession && nav.audioSession.type !== 'ambient') {
+        nav.audioSession.type = 'ambient';
       }
     } catch {
       // Non-writable or unsupported browser
-    }
-  }
-
-  private primeHtmlAudio(): void {
-    if (typeof Audio === 'undefined') return;
-    try {
-      const audio = new Audio(SILENT_WAV_DATA_URI);
-      audio.setAttribute('playsinline', '');
-      (audio as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
-      audio.volume = 0.01;
-      const playPromise = audio.play();
-      if (playPromise && typeof playPromise.then === 'function') {
-        void playPromise
-          .then(() => {
-            this.htmlAudioPrimed = true;
-          })
-          .catch(() => {
-            // Retry on next gesture (e.g. touchend / click)
-          });
-      } else {
-        this.htmlAudioPrimed = true;
-      }
-    } catch {
-      // Ignore environments without HTMLAudioElement playback
     }
   }
 
