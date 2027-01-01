@@ -1,6 +1,7 @@
 import { CELESTIAL_CONFIGS } from '../config/celestial';
 import {
   LAUNCHER_POS,
+  LAUNCHER_RAIL_HALF_WIDTH,
   MAX_ANGLE_DEG,
   MAX_SPEED,
   MIN_ANGLE_DEG,
@@ -19,6 +20,10 @@ export function clampPower(power: number): number {
   return Math.max(0, Math.min(1, power));
 }
 
+export function clampLauncherX(x: number): number {
+  return Math.max(-LAUNCHER_RAIL_HALF_WIDTH, Math.min(LAUNCHER_RAIL_HALF_WIDTH, x));
+}
+
 /** Direction unit vector: 0 deg = straight up (0, -1), positive = tilted right */
 export function getDirectionFromAngle(angleDeg: number): Vec2 {
   const rad = (clampAngleDeg(angleDeg) * Math.PI) / 180;
@@ -28,10 +33,10 @@ export function getDirectionFromAngle(angleDeg: number): Vec2 {
   };
 }
 
-export function getMuzzlePosition(angleDeg: number): Vec2 {
+export function getMuzzlePosition(angleDeg: number, launcherX = 0): Vec2 {
   const dir = getDirectionFromAngle(angleDeg);
   return {
-    x: LAUNCHER_POS.x + dir.x * MUZZLE_OFFSET,
+    x: clampLauncherX(launcherX) + dir.x * MUZZLE_OFFSET,
     y: LAUNCHER_POS.y + dir.y * MUZZLE_OFFSET,
   };
 }

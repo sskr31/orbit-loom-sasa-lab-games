@@ -63,12 +63,18 @@ export class Renderer {
     this.viewport = createViewportTransform(width, height);
   }
 
+  public getViewport(): ViewportTransform {
+    return this.viewport;
+  }
+
   public render(
     sim: Simulation,
     prediction: PredictionResult,
     angleDeg: number,
     power: number,
-    nowSec: number
+    nowSec: number,
+    launcherX = 0,
+    isDraggingRail = false
   ): void {
     const ctx = this.ctx;
     const vp = this.viewport;
@@ -103,8 +109,17 @@ export class Renderer {
     this.entities.renderParticles(ctx, vp, sim.particles, this.getGlowSprite);
     this.entities.renderBalls(ctx, vp, sim.balls, this.getGlowSprite);
 
-    // Layer 6: Launcher pedestal & recoiling laser barrel
-    this.entities.renderLauncher(ctx, vp, angleDeg, power, sim.recoil, this.getGlowSprite);
+    // Layer 6: Launcher slide rail, pedestal & recoiling laser barrel
+    this.entities.renderLauncher(
+      ctx,
+      vp,
+      angleDeg,
+      power,
+      sim.recoil,
+      this.getGlowSprite,
+      launcherX,
+      isDraggingRail
+    );
 
     ctx.restore();
 

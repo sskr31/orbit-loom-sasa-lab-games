@@ -1,4 +1,4 @@
-import { LAUNCHER_POS, MUZZLE_OFFSET } from '../config/constants';
+import { LAUNCHER_POS, LAUNCHER_RAIL_HALF_WIDTH, MUZZLE_OFFSET } from '../config/constants';
 import { getBlackHoleShiftColor, getChargeColor, lerpColor, PALETTE, rgba } from '../config/palette';
 import { worldRadiusToScreen, worldToScreen, type ViewportTransform } from '../physics/coordinates';
 import { getDirectionFromAngle } from '../physics/gravity';
@@ -196,20 +196,79 @@ export class EntityRenderer {
     angleDeg: number,
     power: number,
     recoil: number,
-    getGlowSprite: GlowSpriteGetter
+    getGlowSprite: GlowSpriteGetter,
+    launcherX = 0,
+    isDraggingRail = false
   ): void {
-    const base = worldToScreen(LAUNCHER_POS, vp);
+    const railLeft = worldToScreen({ x: -LAUNCHER_RAIL_HALF_WIDTH, y: LAUNCHER_POS.y }, vp);
+    const railRight = worldToScreen({ x: LAUNCHER_RAIL_HALF_WIDTH, y: LAUNCHER_POS.y }, vp);
+    const railCenter = worldToScreen({ x: 0, y: LAUNCHER_POS.y }, vp);
+    const base = worldToScreen({ x: launcherX, y: LAUNCHER_POS.y }, vp);
     const dir = getDirectionFromAngle(angleDeg);
     const rot = Math.atan2(dir.y, dir.x);
     const chargeHex = getChargeColor(power);
     const scale = vp.scale;
     const recoilOffset = recoil * scale * 0.032;
 
+    // Horizontal holographic slide rail along y = LAUNCHER_POS.y
+    ctx.save();
+    const railAlpha = isDraggingRail ? 0.72 : 0.36;
+    const railHalfH = Math.max(2.5, scale * 0.0085);
+
+    // Subtle glowing rail track fill
+    const trackGrad = ctx.createLinearGradient(railLeft.x, 0, railRight.x, 0);
+    trackGrad.addColorStop(0, rgba(PALETTE.cyan, 0.08));
+    trackGrad.addColorStop(0.5, rgba(PALETTE.cyan, isDraggingRail ? 0.24 : 0.14));
+    trackGrad.addColorStop(1, rgba(PALETTE.cyan, 0.08));
+    ctx.fillStyle = trackGrad;
+    ctx.fillRect(railLeft.x, railLeft.y - railHalfH, railRight.x - railLeft.x, railHalfH * 2);
+
+    // Upper & lower fine neon rail lines
+    ctx.strokeStyle = rgba(PALETTE.cyan, railAlpha);
+    ctx.lineWidth = isDraggingRail ? 1.5 : 1.1;
+    ctx.beginPath();
+    ctx.moveTo(railLeft.x, railLeft.y - railHalfH);
+    ctx.lineTo(railRight.x, railRight.y - railHalfH);
+    ctx.moveTo(railLeft.x, railLeft.y + railHalfH);
+    ctx.lineTo(railRight.x, railRight.y + railHalfH);
+    ctx.stroke();
+
+    // Active energy highlight segment from center to launcher
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = rgba(chargeHex, isDraggingRail ? 0.65 : 0.34);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(railCenter.x, railCenter.y);
+    ctx.lineTo(base.x, base.y);
+    ctx.stroke();
+    ctx.restore();
+
+    // Tick notches & center marker along rail
+    const tickCount = 12;
+    for (let i = 0; i <= tickCount; i += 1) {
+      const t = i / tickCount;
+      const tx = railLeft.x + (railRight.x - railLeft.x) * t;
+      const isEnd = i === 0 || i === tickCount;
+      const isMid = i === tickCount / 2;
+      const h = isEnd ? railHalfH * 2.2 : isMid ? railHalfH * 1.8 : railHalfH * 0.9;
+      ctx.strokeStyle = rgba(
+        isMid ? PALETTE.magenta : PALETTE.cyan,
+        isEnd || isMid ? (isDraggingRail ? 0.85 : 0.55) : 0.28
+      );
+      ctx.lineWidth = isEnd || isMid ? 1.6 : 1;
+      ctx.beginPath();
+      ctx.moveTo(tx, railLeft.y - h);
+      ctx.lineTo(tx, railLeft.y + h);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     // Fixed holographic base ring
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const baseGlow = scale * 0.19;
-    ctx.globalAlpha = 0.28 + power * 0.16;
+    const baseGlow = scale * (isDraggingRail ? 0.24 : 0.19);
+    ctx.globalAlpha = (isDraggingRail ? 0.42 : 0.28) + power * 0.16;
     ctx.drawImage(getGlowSprite(chargeHex), base.x - baseGlow * 0.5, base.y - baseGlow * 0.5, baseGlow, baseGlow);
     ctx.globalAlpha = 1;
     ctx.restore();
@@ -217,9 +276,27 @@ export class EntityRenderer {
     ctx.save();
     ctx.translate(base.x, base.y);
 
+    // Subtle left/right slide chevron affordance on carriage flanks
+    const chevOff = scale * 0.062;
+    const chevSize = scale * 0.014;
+    ctx.strokeStyle = rgba(PALETTE.cyan, isDraggingRail ? 0.9 : 0.48);
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    // Left chevron (<)
+    ctx.moveTo(-chevOff + chevSize * 0.5, -chevSize);
+    ctx.lineTo(-chevOff - chevSize * 0.5, 0);
+    ctx.lineTo(-chevOff + chevSize * 0.5, chevSize);
+    // Right chevron (>)
+    ctx.moveTo(chevOff - chevSize * 0.5, -chevSize);
+    ctx.lineTo(chevOff + chevSize * 0.5, 0);
+    ctx.lineTo(chevOff - chevSize * 0.5, chevSize);
+    ctx.stroke();
+
     // Base pedestal
     ctx.fillStyle = rgba(PALETTE.bgMid, 0.92);
-    ctx.strokeStyle = rgba(PALETTE.cyan, 0.55);
+    ctx.strokeStyle = rgba(isDraggingRail ? PALETTE.white : PALETTE.cyan, isDraggingRail ? 0.85 : 0.55);
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(0, 0, scale * 0.046, 0, Math.PI * 2);

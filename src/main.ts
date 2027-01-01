@@ -1,6 +1,14 @@
 import './styles/main.css';
 import { SoundEngine } from './audio/soundEngine';
-import { DEFAULT_ANGLE_DEG, DEFAULT_POWER } from './config/constants';
+import {
+  DEFAULT_ANGLE_DEG,
+  DEFAULT_POWER,
+  LAUNCHER_POS,
+  LAUNCHER_RAIL_HALF_WIDTH,
+  LAUNCHER_RAIL_TICK_STEP,
+} from './config/constants';
+import { screenToWorld } from './physics/coordinates';
+import { clampLauncherX } from './physics/gravity';
 import { Simulation } from './physics/simulation';
 import { computePredictedTrajectory } from './physics/trajectory';
 import { Renderer } from './render/renderer';
@@ -22,6 +30,7 @@ function bootstrap(): void {
   const initialState: ControlState = {
     angleDeg: DEFAULT_ANGLE_DEG,
     power: DEFAULT_POWER,
+    launcherX: 0,
     mode: 'sun',
     trailMode: 'accumulate',
     muted: false,
@@ -37,7 +46,8 @@ function bootstrap(): void {
   let cachedPrediction: PredictionResult = computePredictedTrajectory(
     initialState.angleDeg,
     initialState.power,
-    initialState.mode
+    initialState.mode,
+    initialState.launcherX
   );
 
   const cockpit = new Cockpit(initialState, {
@@ -58,9 +68,12 @@ function bootstrap(): void {
     onChargeEnd: () => {
       sound.endCharge();
     },
+    onLauncherXChange: () => {
+      predictionDirty = true;
+    },
     onLaunch: () => {
       const s = cockpit.getState();
-      const events = sim.launch(s.angleDeg, s.power);
+      const events = sim.launch(s.angleDeg, s.power, s.launcherX);
       sound.handleEvents(events);
     },
     onModeChange: (mode) => {
@@ -85,8 +98,92 @@ function bootstrap(): void {
 
   const renderer = new Renderer(canvas);
 
-  // Also unlock audio if user taps directly on the canvas stage
-  canvas.addEventListener('pointerdown', () => sound.unlock(), { passive: true });
+  // Horizontal launcher rail drag interaction directly on the stage canvas
+  let railPointerId: number | null = null;
+  let railGrabOffsetX = 0;
+  let lastRailStep = 0;
+  let lastRailTapMs = 0;
+
+  const getCanvasWorldPos = (e: PointerEvent): { x: number; y: number } => {
+    const rect = canvas.getBoundingClientRect();
+    return screenToWorld(
+      { x: e.clientX - rect.left, y: e.clientY - rect.top },
+      renderer.getViewport()
+    );
+  };
+
+  const isOnRailZone = (world: { x: number; y: number }): boolean => {
+    return (
+      Math.abs(world.y - LAUNCHER_POS.y) <= 0.16 &&
+      Math.abs(world.x) <= LAUNCHER_RAIL_HALF_WIDTH + 0.16
+    );
+  };
+
+  canvas.addEventListener('pointerdown', (e) => {
+    sound.unlock();
+    if (railPointerId !== null) return;
+    const world = getCanvasWorldPos(e);
+    if (!isOnRailZone(world)) return;
+
+    const currentX = cockpit.getState().launcherX;
+    const nowMs = performance.now();
+    // Double-tap on rail smoothly recenters the launcher to x = 0
+    if (nowMs - lastRailTapMs <= 300) {
+      lastRailTapMs = 0;
+      cockpit.setLauncherX(0);
+      lastRailStep = 0;
+      sound.playDialTick(0.4);
+      return;
+    }
+    lastRailTapMs = nowMs;
+
+    railPointerId = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    canvas.style.cursor = 'grabbing';
+
+    // Keep relative offset when grabbing the pedestal itself; snap smoothly when tapping elsewhere on the rail
+    if (Math.abs(world.x - currentX) <= 0.11) {
+      railGrabOffsetX = currentX - world.x;
+    } else {
+      railGrabOffsetX = 0;
+      const nextX = clampLauncherX(world.x);
+      cockpit.setLauncherX(nextX);
+      const step = Math.round(nextX / LAUNCHER_RAIL_TICK_STEP);
+      if (step !== lastRailStep) {
+        lastRailStep = step;
+        sound.playDialTick(0.35);
+      }
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const world = getCanvasWorldPos(e);
+    if (railPointerId === e.pointerId) {
+      const nextX = clampLauncherX(world.x + railGrabOffsetX);
+      cockpit.setLauncherX(nextX);
+      const step = Math.round(nextX / LAUNCHER_RAIL_TICK_STEP);
+      if (step !== lastRailStep) {
+        lastRailStep = step;
+        sound.playDialTick(0.38);
+      }
+      return;
+    }
+    if (railPointerId === null) {
+      canvas.style.cursor = isOnRailZone(world) ? 'ew-resize' : '';
+    }
+  });
+
+  const endRailDrag = (e: PointerEvent): void => {
+    if (railPointerId !== e.pointerId) return;
+    railPointerId = null;
+    canvas.style.cursor = '';
+    if (canvas.hasPointerCapture(e.pointerId)) {
+      canvas.releasePointerCapture(e.pointerId);
+    }
+  };
+
+  canvas.addEventListener('pointerup', endRailDrag);
+  canvas.addEventListener('pointercancel', endRailDrag);
 
   const resizeObserver = new ResizeObserver(() => {
     renderer.resize();
@@ -107,11 +204,24 @@ function bootstrap(): void {
     sound.updateAmbient(sim, Math.min(Math.max(dt, 0), 0.05));
 
     if (predictionDirty) {
-      cachedPrediction = computePredictedTrajectory(state.angleDeg, state.power, state.mode);
+      cachedPrediction = computePredictedTrajectory(
+        state.angleDeg,
+        state.power,
+        state.mode,
+        state.launcherX
+      );
       predictionDirty = false;
     }
 
-    renderer.render(sim, cachedPrediction, state.angleDeg, state.power, nowMs / 1000);
+    renderer.render(
+      sim,
+      cachedPrediction,
+      state.angleDeg,
+      state.power,
+      nowMs / 1000,
+      state.launcherX,
+      railPointerId !== null
+    );
     window.requestAnimationFrame(frame);
   };
 

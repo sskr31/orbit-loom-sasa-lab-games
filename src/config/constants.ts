@@ -12,6 +12,10 @@ export const WORLD_HALF_SIZE = 1.0;
 /** Launcher base position in logical world coordinates */
 export const LAUNCHER_POS: Vec2 = { x: 0, y: 0.84 };
 
+/** Horizontal rail half-width along y = LAUNCHER_POS.y (safely outside solar orbits <= 0.75) */
+export const LAUNCHER_RAIL_HALF_WIDTH = 0.72;
+export const LAUNCHER_RAIL_TICK_STEP = 0.08;
+
 /** Muzzle offset along firing direction */
 export const MUZZLE_OFFSET = 0.065;
 
@@ -74,8 +78,9 @@ export const DIAL_CLICK_STEP_DEG = 3;
 export const DIAL_FALLBACK_RADIUS_PX = 18;
 export const DIAL_FALLBACK_DEG_PER_PX = 0.35;
 
-/** Audio limits */
+/** Audio limits & Canon progression timing */
 export const MAX_AMBIENT_VOICES = 12;
+export const CANON_CHORD_DURATION = 3.5;
 
 /** Device pixel ratio cap */
 export const MAX_DPR = 2;

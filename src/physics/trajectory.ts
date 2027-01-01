@@ -18,9 +18,10 @@ import { getLaunchVector, getMuzzlePosition, stepOrbitBody } from './gravity';
 export function computePredictedTrajectory(
   angleDeg: number,
   power: number,
-  mode: CelestialMode
+  mode: CelestialMode,
+  launcherX = 0
 ): PredictionResult {
-  const start = getMuzzlePosition(angleDeg);
+  const start = getMuzzlePosition(angleDeg, launcherX);
   const vel = getLaunchVector(angleDeg, power);
   const cfg = CELESTIAL_CONFIGS[mode];
   const stopRadius =

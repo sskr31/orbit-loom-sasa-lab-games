@@ -98,6 +98,7 @@ export interface PredictionResult {
 export interface ControlState {
   angleDeg: number;
   power: number;
+  launcherX: number;
   mode: CelestialMode;
   trailMode: TrailMode;
   muted: boolean;

@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AmbientSynth } from '../src/audio/ambientSynth';
 import { SoundEngine } from '../src/audio/soundEngine';
+import { CANON_CHORD_DURATION } from '../src/config/constants';
+import { CANON_PROGRESSION } from '../src/config/palette';
+import { Simulation } from '../src/physics/simulation';
 
 class FakeAudioParam {
   public value = 0;
@@ -215,5 +219,37 @@ describe('SoundEngine iOS Safari unlock behavior', () => {
 
     expect(engine.isMuted()).toBe(false);
     expect(engine.getDebugState().state).toBe('running');
+  });
+
+  it('progresses through the 8-chord Canon in D sequence while balls are flying', () => {
+    expect(CANON_PROGRESSION.map((c) => c.name)).toEqual([
+      'D',
+      'A',
+      'Bm',
+      'F#m',
+      'G',
+      'D',
+      'G',
+      'A',
+    ]);
+
+    const ctx = new MockAudioContext() as unknown as AudioContext;
+    const dry = new FakeGainNode() as unknown as AudioNode;
+    const send = new FakeGainNode() as unknown as AudioNode;
+    const synth = new AmbientSynth(ctx, dry, send);
+    const sim = new Simulation();
+    sim.launch(56, 0.45);
+
+    const seen: string[] = [];
+    for (let i = 0; i < 8; i += 1) {
+      synth.update(sim, i === 0 ? 0.05 : CANON_CHORD_DURATION);
+      seen.push(synth.getCurrentChord().name);
+    }
+    expect(seen).toEqual(['D', 'A', 'Bm', 'F#m', 'G', 'D', 'G', 'A']);
+
+    // Ring bell notes stay strictly inside the active chord tones
+    const activeNotes = synth.getCurrentChord().notesHz;
+    expect(activeNotes).toContain(synth.getChordNoteForRing(0));
+    expect(activeNotes).toContain(synth.getChordNoteForRing(5));
   });
 });

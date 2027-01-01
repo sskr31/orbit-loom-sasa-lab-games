@@ -203,16 +203,19 @@ export class SoundEngine {
         case 'bh_absorb':
           this.sfx?.playBlackHoleAbsorb();
           break;
-        case 'planet_hit':
-          this.sfx?.playPlanetHit(ev.noteHz, ev.impact);
+        case 'planet_hit': {
+          const chordNote = this.ambient?.getChordNoteForRing(ev.planetIndex) ?? ev.noteHz;
+          this.sfx?.playPlanetHit(chordNote, ev.impact);
           break;
+        }
         case 'orbit_cross':
-          this.ambient?.playOrbitBell(ev.noteHz);
+          this.ambient?.playOrbitBell(ev.ringIndex);
           break;
         case 'mode_change':
           this.sfx?.playModeChange(ev.to);
           break;
         case 'clear':
+          this.ambient?.resetProgression();
           this.sfx?.playClear();
           break;
       }

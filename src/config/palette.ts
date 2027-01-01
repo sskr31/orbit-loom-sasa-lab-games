@@ -28,22 +28,58 @@ export const TRAIL_CYCLE_COLORS: readonly string[] = [
   PALETTE.mint,
 ];
 
-/** D Lydian frequencies across two octaves for harmonious ambient chords */
-export const LYDIAN_SCALE_HZ: readonly number[] = [
-  293.66, // D4
-  329.63, // E4
-  369.99, // F#4
-  415.3,  // G#4
-  440.0,  // A4
-  493.88, // B4
-  554.37, // C#5
-  587.33, // D5
-  659.25, // E5
-  739.99, // F#5
-  830.61, // G#5
-  880.0,  // A5
-  987.77, // B5
-  1108.73, // C#6
+export interface ChordVoicing {
+  name: string;
+  rootHz: number;
+  notesHz: readonly number[];
+}
+
+/**
+ * Pachelbel's Canon in D progression (D -> A -> Bm -> F#m -> G -> D -> G -> A).
+ * Each chord provides 7 consonant harmonic tones across two octaves so multiple
+ * orbiting balls and solar orbit-ring bells always weave lush harmonies.
+ */
+export const CANON_PROGRESSION: readonly ChordVoicing[] = [
+  {
+    name: 'D',
+    rootHz: 146.83, // D3
+    notesHz: [293.66, 369.99, 440.0, 587.33, 739.99, 880.0, 1174.66], // D4 F#4 A4 D5 F#5 A5 D6
+  },
+  {
+    name: 'A',
+    rootHz: 110.0, // A2
+    notesHz: [220.0, 277.18, 329.63, 440.0, 554.37, 659.25, 880.0], // A3 C#4 E4 A4 C#5 E5 A5
+  },
+  {
+    name: 'Bm',
+    rootHz: 123.47, // B2
+    notesHz: [246.94, 293.66, 369.99, 493.88, 587.33, 739.99, 987.77], // B3 D4 F#4 B4 D5 F#5 B5
+  },
+  {
+    name: 'F#m',
+    rootHz: 92.5, // F#2
+    notesHz: [185.0, 220.0, 277.18, 369.99, 440.0, 554.37, 739.99], // F#3 A3 C#4 F#4 A4 C#5 F#5
+  },
+  {
+    name: 'G',
+    rootHz: 98.0, // G2
+    notesHz: [196.0, 246.94, 293.66, 392.0, 493.88, 587.33, 783.99], // G3 B3 D4 G4 B4 D5 G5
+  },
+  {
+    name: 'D',
+    rootHz: 146.83, // D3
+    notesHz: [293.66, 369.99, 440.0, 587.33, 739.99, 880.0, 1174.66], // D4 F#4 A4 D5 F#5 A5 D6
+  },
+  {
+    name: 'G',
+    rootHz: 98.0, // G2
+    notesHz: [196.0, 246.94, 293.66, 392.0, 493.88, 587.33, 783.99], // G3 B3 D4 G4 B4 D5 G5
+  },
+  {
+    name: 'A',
+    rootHz: 110.0, // A2
+    notesHz: [220.0, 277.18, 329.63, 440.0, 554.37, 659.25, 880.0], // A3 C#4 E4 A4 C#5 E5 A5
+  },
 ];
 
 interface Rgb {

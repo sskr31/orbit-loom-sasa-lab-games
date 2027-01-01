@@ -1,6 +1,6 @@
 import { MODE_ORDER } from '../config/celestial';
 import { getChargeColor } from '../config/palette';
-import { clampAngleDeg, clampPower } from '../physics/gravity';
+import { clampAngleDeg, clampLauncherX, clampPower } from '../physics/gravity';
 import type { CelestialMode, ControlState, TrailMode } from '../types';
 import { AngleDial } from './angleDial';
 import { LaunchButton } from './launchButton';
@@ -15,6 +15,7 @@ export interface CockpitCallbacks {
   onPowerChange: (power: number) => void;
   onChargeStart: (power: number) => void;
   onChargeEnd: () => void;
+  onLauncherXChange: (launcherX: number) => void;
   onLaunch: () => void;
   onModeChange: (mode: CelestialMode) => void;
   onClear: () => void;
@@ -105,6 +106,13 @@ export class Cockpit {
     return { ...this.state };
   }
 
+  public setLauncherX(x: number): void {
+    const next = clampLauncherX(x);
+    if (Math.abs(next - this.state.launcherX) < 1e-5) return;
+    this.state.launcherX = next;
+    this.callbacks.onLauncherXChange(next);
+  }
+
   private syncChargeVars(): void {
     const color = getChargeColor(this.state.power);
     const pct = `${(this.state.power * 100).toFixed(2)}%`;
@@ -189,6 +197,18 @@ export class Cockpit {
           const idx = Number(e.code.replace('Digit', '')) - 1;
           const mode = MODE_ORDER[idx];
           if (mode) this.selectMode(mode);
+          break;
+        }
+        case 'KeyA': {
+          e.preventDefault();
+          this.setLauncherX(this.state.launcherX - (e.shiftKey ? 0.14 : 0.06));
+          this.callbacks.onDialTick(0.35);
+          break;
+        }
+        case 'KeyD': {
+          e.preventDefault();
+          this.setLauncherX(this.state.launcherX + (e.shiftKey ? 0.14 : 0.06));
+          this.callbacks.onDialTick(0.35);
           break;
         }
         case 'KeyR': {

@@ -69,7 +69,7 @@ export class Simulation {
   private nextTrailId = 1;
   private launchCount = 0;
 
-  public launch(angleDeg: number, power: number): SimEvent[] {
+  public launch(angleDeg: number, power: number, launcherX = 0): SimEvent[] {
     const events: SimEvent[] = [];
 
     // Enforce max simultaneously flying balls: fade the oldest flying ball
@@ -88,7 +88,7 @@ export class Simulation {
       }
     }
 
-    const start = getMuzzlePosition(angleDeg);
+    const start = getMuzzlePosition(angleDeg, launcherX);
     const vel = getLaunchVector(angleDeg, power);
     const colorIndex = this.launchCount;
     const colorHex = getTrailColor(colorIndex);
